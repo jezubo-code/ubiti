@@ -1,0 +1,533 @@
+
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cubicación de Madera en Rollo</title>
+  <style>
+    :root{--bg:#0c0f14;--card:#131826;--text:#eaf0ff;--muted:#98a2c6;--line:#232a42;--accent:#5fb3ff;--ok:#29d39a}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;background:var(--bg);color:var(--text);padding:20px}
+    h1,h2{margin:.25rem 0 .6rem}
+    .wrap{max-width:1100px;margin:0 auto;display:grid;gap:16px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:0 6px 26px rgba(0,0,0,.25)}
+    label{display:block;margin:.4rem 0 .25rem;color:#dfe6ff}
+    input,button{
+      width:100%;padding:.7rem .85rem;border-radius:12px;border:1px solid var(--line);
+      background:#0e1220;color:var(--text);outline:none
+    }
+    input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(95,179,255,.2)}
+    .grid3{display:grid;gap:12px;grid-template-columns:1fr 1fr 1fr}
+    .grid2{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    .btn{cursor:pointer;font-weight:700;background:linear-gradient(135deg,var(--accent),#86c8ff);color:#0a101c;border:0}
+    .btn.ghost{background:transparent;border:1px solid var(--line);color:#fff}
+    table{width:100%;border-collapse:collapse;margin-top:.75rem}
+    th,td{padding:.55rem;border-bottom:1px solid var(--line);text-align:left;font-size:.95rem}
+    th{color:#cfd7ff}
+    /* Zebra striping y realce de total */
+    #tbl tbody tr:nth-child(odd){ background: rgba(255,255,255,.03); }
+    #tbl tbody tr:hover{ background: rgba(95,179,255,.08); }
+    #tbl tfoot th{ font-size:1.15rem; font-weight:800; }
+    #tbl tfoot #totalM3{ color: var(--accent); }
+
+    .right{text-align:right}
+    .muted{color:var(--muted)}
+    .table-scroll{max-height:380px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+    .subtitulo {
+      font-size: 1em;
+      margin: 0 0 4px 0;
+      font-weight: bold;
+      color: var(--accent);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+  
+    /* Tarjeta de Total acumulado (bloque independiente) */
+    .total-card{ text-align:right; }
+    .total-card .total-title{ color:#dfe6ff; font-weight:700; margin-bottom:4px; }
+    .total-card .total-value{ font-weight:900; font-size:1.6rem; color: var(--accent); }
+    .total-card .total-value small{ font-size:.9rem; color:#cfd7ff; margin-left:2px; }
+
+  </style>
+
+<!-- PDF Export: minimal monochrome print -->
+<style id="pdf-print-min">
+@media print {
+  /* Monochrome */
+  * { color:#000 !important; background:#fff !important; box-shadow:none !important; text-shadow:none !important; }
+  /* Ocultar UI, formularios y tarjetas de totales superiores */
+  header, footer, nav, aside, .toolbar, .filters, .controls, form, .buttons, .note, .hint,
+  .total-card, .total-acumulado, .footer-note,
+  input, select, textarea, button { display:none !important; }
+  /* Mostrar solo encabezado/subheader/tabla/pie */
+  .print-header, .print-sub, .print-footer { display:block !important; }
+  /* Tabla principal */
+  #tbl { width:100% !important; border-collapse:collapse !important; font-size:12px !important; }
+  #tbl th, #tbl td { border:1px solid #000 !important; padding:6px 8px !important; }
+  #tbl thead th { font-weight:700 !important; }
+  /* Quitar última columna (acciones) */
+  #tbl thead th:last-child, #tbl tbody td:last-child, #tbl tfoot td:last-child { display:none !important; }
+  /* Márgenes */
+  @page { margin:16mm 14mm 18mm 14mm; }
+  body { margin:0 !important; }
+  .print-header { text-align:center; font-weight:700; margin:0 0 6px 0; font-size:14px; }
+  .print-sub { text-align:center; font-size:11px; margin:0 0 10px 0; }
+  .print-footer { position:fixed; bottom:0; left:0; right:0; text-align:center; font-size:11px; padding-top:6px; border-top:1px solid #000; }
+}
+/* Ocultos en pantalla */
+.print-header, .print-sub, .print-footer { display:none; }
+</style>
+
+
+<!-- PDF Export v2: hide form card & top total card -->
+<style id="pdf-hide-form-and-top-total">
+@media print {
+  /* Ocultar la PRIMERA tarjeta (.card) que contiene el formulario */
+  .wrap > .card:first-of-type { display: none !important; }
+  /* Ocultar cualquier tarjeta de totales superiores si existiera */
+  .total-card, .total-acumulado, .total-summary { display: none !important; }
+}
+</style>
+
+
+<!-- PDF Export v3: remove stray labels block -->
+<style id="pdf-hide-labels">
+@media print {
+  /* Oculta cualquier etiqueta de formulario que pudiera quedar suelta */
+  label { display: none !important; }
+  /* Oculta posibles contenedores de labels */
+  .grid3, .grid2 { display: none !important; }
+  /* Seguridad adicional por ids de campos */
+  #fecha, #operador, #lote, #especie { display: none !important; }
+}
+</style>
+
+
+<!-- PDF Export v4: hide 'Registros' heading and localStorage note -->
+<style id="pdf-hide-heading-note">
+@media print {
+  /* Oculta el título 'Registros' */
+  h2 { display: none !important; }
+  /* Oculta la fila de acciones que tiene la nota 'Los datos se guardan...' */
+  h2 + .row { display: none !important; }
+  /* Por seguridad, oculta cualquier .muted.small en impresión */
+  .muted.small { display: none !important; }
+}
+</style>
+
+
+<!-- PDF Export v5: generation date reposition -->
+<style id="pdf-gen-date">
+@media print {
+  .print-gen { display:block !important; }
+}
+.print-gen { display:none; }
+</style>
+
+
+<!-- PDF tweak: hide right-side labels block, keep table columns -->
+<style id="pdf-hide-right-labels">
+@media print {
+  /* Hide typical label containers near header */
+  label,
+  .labels, .right-labels, .meta, .meta-info, .grid2, .grid3, .side-info {
+    display: none !important;
+  }
+}
+</style>
+
+
+<!-- PDF tweak: remove outer card borders in print -->
+<style id="pdf-remove-card-borders">
+@media print {
+  .card { 
+    border: none !important; 
+    box-shadow: none !important; 
+    background: transparent !important; 
+  }
+}
+</style>
+
+
+<!-- PDF tweak: only the table container keeps a border -->
+<style id="pdf-table-card-only">
+@media print {
+  /* Sin bordes en tarjetas por defecto (hereda de v8_noOuterCard) */
+  .card { border: none !important; box-shadow: none !important; background: transparent !important; }
+
+  /* Restaurar borde SOLO en la tarjeta que contiene la tabla principal */
+  .card {
+    border: 1px solid #000 !important;
+    border-radius: 12px !important;
+    padding: 8px !important;
+    background: transparent !important;
+  }
+}
+</style>
+
+
+<!-- PDF tweak v2: symmetric padding and full-width table -->
+<style id="pdf-card-symmetric">
+@media print {
+  /* Asegurar que el contenedor de la tabla tenga relleno simétrico */
+  .card {
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    box-sizing: border-box !important;
+  }
+  /* Forzar que la tabla ocupe todo el ancho del contenedor, sin márgenes extra */
+  #tbl {
+    width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    border-collapse: collapse !important;
+    box-sizing: border-box !important;
+  }
+  /* Normalizar box-sizing dentro del contenedor */
+  .card * { box-sizing: border-box !important; }
+}
+</style>
+
+
+<!-- PDF header safety: show only first print-header in print -->
+<style id="pdf-header-safety">
+@media print {
+  .print-header { display:block; }
+  body .print-header:not(:first-of-type) { display:none !important; }
+}
+</style>
+
+
+<!-- PDF header safety v2: prevent duplicate titles below header -->
+<style id="pdf-header-safety-v2">
+@media print {
+  .print-header + h1,
+  .print-header + h2,
+  .print-header + * h1,
+  .print-header + * h2 {
+    display: none !important;
+  }
+}
+</style>
+
+
+<!-- FIXED PRINT: avoid :has(); target #tableCard -->
+<style id="pdf-print-nohas">
+@media print {
+  /* Hide UI blocks */
+  header, footer, nav, aside, .toolbar, .filters, .controls, form, .buttons, .note, .hint,
+  input, select, textarea, button { display:none !important; }
+
+  /* Table container borders */
+  .card { border:none !important; box-shadow:none !important; background:transparent !important; }
+  #tableCard { border:1px solid #000 !important; border-radius:12px !important; padding:10px !important; }
+
+  /* Table full width */
+  #tbl { width:100% !important; border-collapse:collapse !important; }
+  #tbl th, #tbl td { border:1px solid #000 !important; padding:6px 8px !important; }
+
+  /* Header spacing */
+  .print-header { margin-bottom:24px !important; }
+}
+</style>
+
+
+<!-- UI tweak: force bigger brand title on screen -->
+<style id="ui-subtitulo-22px">
+@media screen {
+  .subtitulo { font-size: 22px !important; font-weight: bold !important; color: var(--accent) !important; }
+  .subtitulo *, .subtitulo b, .subtitulo strong, .subtitulo span { font-size: inherit !important; color: inherit !important; }
+}
+</style>
+
+</head>
+<body>
+
+<!-- PDF Export: static header/sub/footer -->
+<div class="print-header" style="text-align:left;"><div style="font-size:32px;font-weight:700;">MADERAS GARCÍA</div><div style="font-size:18px;font-weight:400;">Cubicación de Madera en Rollo</div></div></div></div></div></div></div>
+
+<div class="print-footer">MADERAS GARCÍA – El Salto, Pueblo Nuevo, Durango</div>
+
+  <div class="wrap">
+    <div class="card">
+      <div class="subtitulo">MADERAS GARCÍA</div>
+      <div class="grid3">
+        <div><label>Fecha</label><input id="fecha" type="date"></div>
+        <div><label>Operador</label><input id="operador" placeholder="Ej. Juan Pérez"></div>
+        <div><label>Lote</label><input id="lote" placeholder="Ej. L-2025-08-001"></div>
+      </div>
+      <div class="grid3" style="margin-top:8px">
+        <div><label>Especie</label><input id="especie" placeholder="Pino / Encino"></div>
+        <div><label>Diámetro (in)</label><input id="diam" type="number" step="any" placeholder="30"></div>
+        <div><label>Longitud (ft)</label><input id="lenft" type="number" step="any" placeholder="14"></div>
+      </div>
+      <div class="grid3" style="margin-top:8px">
+        <div><label>Factor (auto)</label><input id="factor" type="number" step="any" disabled></div>
+        <div><label>m³ (calculado)</label><input id="m3" type="number" step="any" disabled></div>
+        <div><label>&nbsp;</label><button class="btn" id="add">Agregar registro</button></div>
+      </div>
+    </div>
+
+    
+
+    <div class="card">
+      
+    <div class="card">
+      <div class="total-card" id="tableCard">
+        <div class="total-title">Total acumulado</div>
+        <div class="total-value"><span id="totalTop">0.000</span><small> m³</small></div>
+      </div>
+    </div>
+<h2>Registros</h2>
+      <div class="row">
+        <button class="btn ghost" id="exportCSV">Exportar CSV</button><button class="btn ghost" id="exportPDF">Exportar PDF</button>
+        <button class="btn ghost" id="clearAll">Borrar todo</button>
+        <span class="muted small">Los datos se guardan en este navegador (localStorage).</span>
+      </div>
+      <div class="table-scroll">
+        <table id="tbl">
+          <thead>
+            <tr>
+              <th>#</th><th>Fecha</th><th>Operador</th><th>Lote</th><th>Especie</th>
+              <th>Ø (in)</th><th>L (ft)</th><th>Factor</th><th>m³</th><th></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+          <tfoot>
+            <tr>
+              <th colspan="8" class="right">Total m³</th>
+              <th class="right" id="totalM3">0.000</th>
+              <th></th>
+            </tr>
+          </tfoot>
+        </table><div class="print-gen" style="text-align:right;font-size:11px;margin-top:6px;">Generado: <span id="printGenDate"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Persistencia
+    const storage = {
+      get(key, def){ try{ return JSON.parse(localStorage.getItem(key)) ?? def; }catch(_){ return def; } },
+      set(key, val){ localStorage.setItem(key, JSON.stringify(val)); }
+    };
+
+    // Factores: **exactamente** como el MVP original (defaults si no existe storage)
+    let factorTable = storage.get('factorTable', [
+      {ft:8,  f:0.16145},
+      {ft:10, f:0.16020},
+      {ft:12, f:0.15937},
+      {ft:14, f:0.15874},
+      {ft:16, f:0.15828},
+      {ft:18, f:0.15794},
+      {ft:20, f:0.157639}
+    ]);
+
+    // Registros
+    let rows = storage.get('rows', []);
+
+    // Render factores
+    function renderFactors(){
+      const tb = document.querySelector('#tblFactors tbody');
+      if(!tb) return;
+      tb.innerHTML = '';
+      factorTable.sort((a,b)=>a.ft-b.ft);
+      factorTable.forEach((r,idx)=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${r.ft}</td>
+          <td>${r.f}</td>
+        `;
+        tb.appendChild(tr);
+      });
+      /* botones de eliminar deshabilitados */
+      /*
+        btn.addEventListener('click', e=>{
+          const i = Number(e.target.dataset.del);
+          factorTable.splice(i,1);
+          storage.set('factorTable', factorTable);
+          renderFactors();
+        });
+      */
+    }
+
+    function saveFactor(){
+      const ft = Number(document.getElementById('fLen').value);
+      const f  = Number(document.getElementById('fVal').value);
+      if(!isFinite(ft) || !isFinite(f)) return;
+      const ix = factorTable.findIndex(x=>x.ft===ft);
+      if(ix>=0) factorTable[ix].f = f; else factorTable.push({ft,f});
+      storage.set('factorTable', factorTable);
+      renderFactors();
+    }
+
+    // BUSCAR aproximado
+    function lookupFactor(lenFt){
+      if(factorTable.length===0) return {factor:1, matchFt:null};
+      const sorted = [...factorTable].sort((a,b)=>a.ft-b.ft);
+      let match = sorted[0];
+      for(const row of sorted){
+        if(row.ft <= lenFt){ match = row; } else { break; }
+      }
+      if(lenFt < sorted[0].ft) match = sorted[0];
+      if(lenFt > sorted[sorted.length-1].ft) match = sorted[sorted.length-1];
+      return {factor: match.f, matchFt: match.ft};
+    }
+
+    // Cálculo
+    function computeM3(diamIn, lenFt){
+      const {factor} = lookupFactor(lenFt);
+      const m3 = ((Math.PI * (diamIn**2) / 4) * (lenFt * 12) * 0.000016387) * (factor ?? 1);
+      return {m3, factor};
+    }
+
+    function format(n){ return Number(n).toFixed(3); }
+
+    // Render registros
+    function renderRows(){
+      const tb = document.querySelector('#tbl tbody');
+      tb.innerHTML = '';
+      let total = 0;
+      rows.forEach((r,idx)=>{
+        total += r.m3;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${idx+1}</td>
+          <td>${r.fecha||''}</td>
+          <td>${r.operador||''}</td>
+          <td>${r.lote||''}</td>
+          <td>${r.especie||''}</td>
+          <td class="right">${r.diam}</td>
+          <td class="right">${r.lenft}</td>
+          <td class="right">${r.factor}</td>
+          <td class="right">${format(r.m3)}</td>
+          <td><button class="btn ghost" data-rm="${idx}">Eliminar</button></td>
+        `;
+        tb.appendChild(tr);
+      });
+      document.getElementById('totalM3').textContent = format(total);
+      const tTop = document.getElementById('totalTop'); if(tTop) tTop.textContent = format(total);
+      tb.querySelectorAll('button[data-rm]').forEach(btn=>{
+        btn.addEventListener('click', e=>{
+          const i = Number(e.target.dataset.rm);
+          rows.splice(i,1);
+          storage.set('rows', rows);
+          renderRows();
+        });
+      });
+    }
+
+    // Export CSV (detalle + TOTAL al final)
+    function exportCSV(){
+      const header = ['Fecha','Operador','Lote','Especie','Diam_in','Len_ft','Factor','m3'];
+      const lines = [header.join(',')];
+
+      rows.forEach(r=>{
+        lines.push([
+          r.fecha||'',
+          r.operador||'',
+          r.lote||'',
+          r.especie||'',
+          r.diam,
+          r.lenft,
+          r.factor,
+          format(r.m3)
+        ].join(','));
+      });
+
+      // calcular total (solo estas 2 líneas agregadas)
+      let total = rows.reduce((s,r)=>s+r.m3,0);
+      lines.push([ '', '', '', '', '', '', 'TOTAL', format(total) ].join(','));
+
+      const blob = new Blob([lines.join('\n')], {type:'text/csv;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; 
+      a.download = 'cubicacion_registros.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // Limpieza total
+    function clearAll(){
+      if(!confirm('¿Borrar todos los registros?')) return;
+      rows = [];
+      storage.set('rows', rows);
+      renderRows();
+    }
+
+    // Previsualización de cálculo
+    function updatePreview(){
+      const d = Number(document.getElementById('diam').value);
+      const L = Number(document.getElementById('lenft').value);
+      if(!isFinite(d) || !isFinite(L)){
+        document.getElementById('factor').value = '';
+        document.getElementById('m3').value = '';
+        return;
+      }
+      const {m3, factor} = computeM3(d,L);
+      document.getElementById('factor').value = factor ?? '';
+      document.getElementById('m3').value = isFinite(m3) ? format(m3) : '';
+    }
+
+    // Agregar fila
+    function addRow(){
+      const fecha = document.getElementById('fecha').value || new Date().toISOString().slice(0,10);
+      const operador = document.getElementById('operador').value.trim();
+      const lote = document.getElementById('lote').value.trim();
+      const especie = document.getElementById('especie').value.trim();
+      const d = Number(document.getElementById('diam').value);
+      const L = Number(document.getElementById('lenft').value);
+      if(!isFinite(d) || !isFinite(L)){ alert('Ingresa diámetro y longitud válidos.'); return; }
+      const {m3, factor} = computeM3(d,L);
+      rows.push({fecha, operador, lote, especie, diam:d, lenft:L, factor, m3});
+      storage.set('rows', rows);
+      renderRows();
+      document.getElementById('diam').value='';
+      document.getElementById('lenft').value='';
+      document.getElementById('m3').value='';
+      document.getElementById('factor').value='';
+      document.getElementById('diam').focus();
+    }
+
+    // Eventos
+    document.getElementById('diam').addEventListener('input', updatePreview);
+    document.getElementById('lenft').addEventListener('input', updatePreview);
+    document.getElementById('add').addEventListener('click', addRow);
+    const _saveBtn = document.getElementById('saveFactor'); if(_saveBtn){ _saveBtn.addEventListener('click', saveFactor); }
+    document.getElementById('exportCSV').addEventListener('click', exportCSV);
+    document.getElementById('clearAll').addEventListener('click', clearAll);
+
+    // Init (mismo orden que el MVP que funciona)
+    renderFactors();
+    renderRows();
+  </script>
+
+<!-- PDF Export: behavior -->
+<script>
+(function(){
+  function pad(n){return (n<10?'0':'')+n;}
+  function fmtDate(d){ return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()+' '+pad(d.getHours())+':'+pad(d.getMinutes()); }
+  function bind(){
+    var b = document.getElementById("exportPDF");
+    if(!b) return;
+    b.addEventListener("click", function(){
+      var el = document.getElementById("printGenDate");
+      if (el) el.textContent = fmtDate(new Date());
+      if (typeof window.print === "function") window.print();
+    });
+  }
+  if (document.readyState === "loading"){ document.addEventListener("DOMContentLoaded", bind); }
+  else { bind(); }
+})();
+</script>
+
+</body>
+</html>
